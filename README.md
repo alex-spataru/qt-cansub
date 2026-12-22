@@ -12,6 +12,7 @@ A Qt 5/6 integration for the CANsub interfaces from [CSS Electronics](https://cs
 * [Limitations](#limitations)
 * [Building](#building)
     * [Windows](#windows)
+    * [macOS](#macos)
     * [Containerized building](#containerized-building)
 * [Third-party dependencies](#third-party-dependencies)
 
@@ -198,6 +199,17 @@ cmake --build .build/configDefaultReleaseMSVCQt5
 ```
 
 Note: If you have changed the name in the `CMakeUserPresets.json` file from `configDefaultReleaseMSVCQt5` or the value of the `binaryDir` entry, you need to update it in the commands. Once done, the built artifact should be at `.build/configDefaultReleaseMSVCQt5/plugins/canbus/CANsub-Qt5.dll`. To build the Qt 6 variant, use the `configDefaultReleaseMSVCQt6` preset instead.
+
+### macOS
+
+The Qt 6 variant builds with the Apple toolchain (the Xcode command line tools) and CMake (version 3.30 or higher), without vcpkg. The Qt packages for macOS are universal, so one build gives a plugin for both Apple silicon and Intel:
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUSE_QT6=ON -DCMAKE_PREFIX_PATH=<path to Qt>/macos -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+cmake --build build
+```
+
+Once done, the plugin is at `build/plugins/canbus/libCANsub-Qt6.so`. In an application bundle, it belongs in `Contents/PlugIns/canbus`. The `macOS` workflow in `.github/workflows/macos.yml` runs this build and loads the result with `canbusutil` from Qt.
 
 ### Containerized building
 

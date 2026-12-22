@@ -1,0 +1,67 @@
+name: macOS
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Qt ${{ matrix.qt }} (arm64 and x86_64)
+    runs-on: macos-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        qt: ['6.11.2']
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ matrix.qt }}
+          host: mac
+          target: desktop
+          modules: qtserialbus qtserialport
+          cache: true
+
+      # The Qt packages for macOS are universal, so one build gives a plugin for both architectures
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DUSE_QT6=ON
+          -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Check the architectures
+        run: |
+          file build/plugins/canbus/libCANsub-Qt6.so
+          lipo build/plugins/canbus/libCANsub-Qt6.so -verify_arch arm64 x86_64
+          otool -L build/plugins/canbus/libCANsub-Qt6.so
+
+      # The first command reads the plugin metadata only. The second one loads the plugin and runs its device
+      # discovery, which finds nothing on a runner.
+      - name: Load the plugin
+        run: |
+          export QT_PLUGIN_PATH="$PWD/build/plugins"
+          "$QT_ROOT_DIR/bin/canbusutil" --list-plugins | tee plugins.txt
+          grep -qx CANsub plugins.txt
+          "$QT_ROOT_DIR/bin/canbusutil" --devices CANsub
+
+      - name: Upload the plugin
+        uses: actions/upload-artifact@v7
+        with:
+          name: CANsub-Qt6-macOS-universal
+          path: build/plugins/canbus/libCANsub-Qt6.so
+          if-no-files-found: error
