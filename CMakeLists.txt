@@ -171,6 +171,9 @@ endif()
 
 if(MSVC)
     target_link_options(${TARGET_NAME} PRIVATE /OPT:REF /OPT:ICF $<$<CONFIG:Debug>:/INCREMENTAL:NO> $<$<CONFIG:Release>:/DEBUG:NONE>)
+elseif(APPLE)
+    # The linker of Apple has no --gc-sections, -dead_strip is its equivalent
+    target_link_options(${TARGET_NAME} PRIVATE "-Wl,-dead_strip")
 else()
     target_link_options(${TARGET_NAME} PRIVATE "-Wl,--gc-sections")
 endif()
